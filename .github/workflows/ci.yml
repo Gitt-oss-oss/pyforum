@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: forum
+          POSTGRES_USER: forum_user
+          POSTGRES_PASSWORD: forum_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U forum_user -d forum"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SECRET_KEY: ci-secret-key
+      CORS_ORIGIN_WHITELIST: http://localhost:3000
+      PG_DB: forum
+      PG_USER: forum_user
+      PG_PASSWORD: forum_pass
+      DB_HOST: localhost
+      DB_PORT: 5432
+      EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+      EMAIL_HOST: localhost
+      EMAIL_PORT: 587
+      EMAIL_USE_TLS: "False"
+      EMAIL_HOST_USER: test
+      EMAIL_HOST_PASSWORD: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          grep -v '^psycopg2==' requirements.txt > req.txt
+          pip install -r req.txt
+
+      - name: Create logs dir
+        run: mkdir -p logs
+
+      - name: Run tests
+        run: python manage.py test
