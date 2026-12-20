@@ -108,10 +108,10 @@ jobs:
       - name: Apply database migrations
         run: podman run --rm --env-file "$HOME/pyforum/.env" "$IMAGE" python manage.py migrate
 
-      - name: Restart the application container
+      - name: Restart the application service
         run: |
-          podman rm -f pyforum
-          podman run -d --name pyforum --env-file "$HOME/pyforum/.env" -p 127.0.0.1:8000:8000 "$IMAGE"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          systemctl --user restart pyforum
 
       - name: Check that the application answers
         run: |
