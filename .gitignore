@@ -13,3 +13,5 @@ __pycache__/
 __local_settings.py
 .coverage
 logs/
+
+.DS_Store
