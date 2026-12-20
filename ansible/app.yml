@@ -1,0 +1,126 @@
+---
+- name: Configure the application server
+  hosts: app
+  vars:
+    repo_url: https://github.com/Gitt-oss-oss/pyforum.git
+    app_dir: "{{ ansible_env.HOME }}/pyforum"
+    db_host: 192.168.104.1
+    db_name: forum
+    db_user: forum_user
+    db_password: forum_pass
+
+  tasks:
+    - name: Install required packages
+      become: true
+      ansible.builtin.dnf:
+        name:
+          - podman
+          - git
+          - nginx
+        state: present
+
+    - name: Clone or update the application repository
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: main
+
+    - name: Create the application environment file
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+        content: |
+          SECRET_KEY=vm-dev-secret-key-change-me
+          CORS_ORIGIN_WHITELIST=http://localhost:3000
+          PG_DB={{ db_name }}
+          PG_USER={{ db_user }}
+          PG_PASSWORD={{ db_password }}
+          DB_HOST={{ db_host }}
+          DB_PORT=5432
+          EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+          EMAIL_HOST=localhost
+          EMAIL_PORT=587
+          EMAIL_USE_TLS=False
+          EMAIL_HOST_USER=test
+          EMAIL_HOST_PASSWORD=test
+
+    - name: Build the application image
+      containers.podman.podman_image:
+        name: localhost/pyforum
+        path: "{{ app_dir }}"
+        build:
+          file: Dockerfile
+
+    - name: Apply database migrations
+      ansible.builtin.command: podman run --rm --env-file .env localhost/pyforum python manage.py migrate
+      args:
+        chdir: "{{ app_dir }}"
+      register: migrate
+      changed_when: "'Applying' in migrate.stdout"
+
+    - name: Run the application container
+      containers.podman.podman_container:
+        name: pyforum
+        image: localhost/pyforum
+        state: started
+        env_file: "{{ app_dir }}/.env"
+        publish:
+          - "127.0.0.1:8000:8000"
+
+    - name: Allow Nginx to connect to the application port
+      become: true
+      ansible.posix.seboolean:
+        name: httpd_can_network_connect
+        state: true
+        persistent: true
+
+    - name: Configure the Nginx proxy
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/pyforum.conf
+        content: |
+          server {
+              listen 80 default_server;
+              listen [::]:80 default_server;
+              server_name pyforum;
+
+              location / {
+                  proxy_pass http://127.0.0.1:8000;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+              }
+          }
+      notify: Reload Nginx
+
+    - name: Start and enable Nginx
+      become: true
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Open the HTTP port in the firewall
+      become: true
+      ansible.posix.firewalld:
+        service: http
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Check that the application answers through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1
+        status_code: 200
+      register: check
+      retries: 10
+      delay: 3
+      until: check.status == 200
+
+  handlers:
+    - name: Reload Nginx
+      become: true
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

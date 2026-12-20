@@ -1,0 +1,67 @@
+---
+- name: Configure the database server
+  hosts: db
+  become: true
+  vars:
+    pg_version: "16"
+    db_name: forum
+    db_user: forum_user
+    db_password: forum_pass
+    app_address: 192.168.104.3
+
+  tasks:
+    - name: Install PostgreSQL server from the module stream
+      ansible.builtin.dnf:
+        name: "@postgresql:{{ pg_version }}/server"
+        state: present
+
+    - name: Initialize the database cluster
+      ansible.builtin.command: postgresql-setup --initdb
+      args:
+        creates: /var/lib/pgsql/data/PG_VERSION
+
+    - name: Listen on the network
+      ansible.builtin.lineinfile:
+        path: /var/lib/pgsql/data/postgresql.conf
+        regexp: "^#?listen_addresses"
+        line: "listen_addresses = '*'"
+      notify: Restart PostgreSQL
+
+    - name: Allow only the app server to reach the database
+      ansible.builtin.lineinfile:
+        path: /var/lib/pgsql/data/pg_hba.conf
+        line: "host {{ db_name }} {{ db_user }} {{ app_address }}/32 scram-sha-256"
+      notify: Restart PostgreSQL
+
+    - name: Start and enable PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+
+    - name: Create the database user
+      ansible.builtin.shell: |
+        runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='{{ db_user }}'" | grep -q 1 \
+        || runuser -u postgres -- psql -c "CREATE USER {{ db_user }} WITH PASSWORD '{{ db_password }}';"
+      register: create_user
+      changed_when: "'CREATE ROLE' in create_user.stdout"
+
+    - name: Create the database
+      ansible.builtin.shell: |
+        runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='{{ db_name }}'" | grep -q 1 \
+        || runuser -u postgres -- psql -c "CREATE DATABASE {{ db_name }} OWNER {{ db_user }};"
+      register: create_db
+      changed_when: "'CREATE DATABASE' in create_db.stdout"
+
+    - name: Open port 5432 only for the app server
+      ansible.posix.firewalld:
+        rich_rule: 'rule family="ipv4" source address="{{ app_address }}" port port="5432" protocol="tcp" accept'
+        permanent: true
+        immediate: true
+        state: enabled
+
+  handlers:
+    - name: Restart PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: restarted
