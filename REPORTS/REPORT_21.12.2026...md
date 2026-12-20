@@ -95,13 +95,21 @@ After the run, `curl -I http://192.168.64.30` returned `200 OK` with the applica
 
 *(Screenshots: the `PLAY RECAP` of the run from scratch, the forum in the browser, the `curl -I` output)*
 
+### 5.3. Changes after Report 5
+
+Once the application image was published to a registry (see Report 5), the `app.yml` playbook was changed:
+
+- It no longer installs Git, clones the repository or builds the image. The image is pulled from `ghcr.io/gitt-oss-oss/pyforum:latest`.
+- The container is described as a Podman Quadlet unit and runs as a systemd service of the user, so it starts again after a reboot of the VM.
+- A `flush_handlers` step runs the pending restart before the final check, because a check made before the restart tested the old service.
+
+A run against the VM where the unit already existed finished with `ok=15, changed=0`. After the unit file was deleted and the service stopped, the playbook recreated them (`ok=16, changed=3`) and the site answered `200 OK` right away. These changes replace the git clone and image build steps listed in section 4, and they remove two of the limitations below (building the image on the server, and the container not being managed by systemd).
+
 ## 6. Limitations and Next Steps
 
 - The IP addresses of the VMs are written into the playbooks. They are assigned by DHCP and happened to repeat after the VMs were recreated, but this is not guaranteed.
 - The passwords are test values written in plain text in the playbooks. For a real deployment they should be moved to Ansible Vault.
 - The paths in `inventory.ini` are specific to one user’s home folder and have to be adjusted on another computer.
-- The application image is built on the server from the source code. A better scheme is to build it once in CI and publish it to a registry.
-- The container is started by Ansible and is not managed by systemd, so it does not start automatically after a reboot of the VM.
 - The playbooks target Oracle Linux; the Ubuntu stand from Report 2 is not covered.
 - The total run time was not measured.
 
