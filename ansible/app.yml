@@ -2,7 +2,7 @@
 - name: Configure the application server
   hosts: app
   vars:
-    repo_url: https://github.com/Gitt-oss-oss/pyforum.git
+    image: ghcr.io/gitt-oss-oss/pyforum:latest
     app_dir: "{{ ansible_env.HOME }}/pyforum"
     db_host: 192.168.104.1
     db_name: forum
@@ -15,15 +15,14 @@
       ansible.builtin.dnf:
         name:
           - podman
-          - git
           - nginx
         state: present
 
-    - name: Clone or update the application repository
-      ansible.builtin.git:
-        repo: "{{ repo_url }}"
-        dest: "{{ app_dir }}"
-        version: main
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
 
     - name: Create the application environment file
       ansible.builtin.copy:
@@ -44,24 +43,19 @@
           EMAIL_HOST_USER=test
           EMAIL_HOST_PASSWORD=test
 
-    - name: Build the application image
+    - name: Pull the application image from the registry
       containers.podman.podman_image:
-        name: localhost/pyforum
-        path: "{{ app_dir }}"
-        build:
-          file: Dockerfile
+        name: "{{ image }}"
 
     - name: Apply database migrations
-      ansible.builtin.command: podman run --rm --env-file .env localhost/pyforum python manage.py migrate
-      args:
-        chdir: "{{ app_dir }}"
+      ansible.builtin.command: "podman run --rm --env-file {{ app_dir }}/.env {{ image }} python manage.py migrate"
       register: migrate
       changed_when: "'Applying' in migrate.stdout"
 
     - name: Run the application container
       containers.podman.podman_container:
         name: pyforum
-        image: localhost/pyforum
+        image: "{{ image }}"
         state: started
         env_file: "{{ app_dir }}/.env"
         publish:
