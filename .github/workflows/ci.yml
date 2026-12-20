@@ -93,3 +93,30 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+
+  deploy:
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, ol-app]
+    env:
+      IMAGE: ghcr.io/gitt-oss-oss/pyforum:latest
+
+    steps:
+      - name: Pull the new image
+        run: podman pull "$IMAGE"
+
+      - name: Apply database migrations
+        run: podman run --rm --env-file "$HOME/pyforum/.env" "$IMAGE" python manage.py migrate
+
+      - name: Restart the application container
+        run: |
+          podman rm -f pyforum
+          podman run -d --name pyforum --env-file "$HOME/pyforum/.env" -p 127.0.0.1:8000:8000 "$IMAGE"
+
+      - name: Check that the application answers
+        run: |
+          for i in $(seq 1 10); do
+            curl -fsS -o /dev/null http://127.0.0.1 && exit 0
+            sleep 3
+          done
+          exit 1
