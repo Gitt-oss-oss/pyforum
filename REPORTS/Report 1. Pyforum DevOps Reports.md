@@ -1,7 +1,6 @@
 # Report 1. Project Selection, Local Run, Containerization and CI
 
 **Author:** Viacheslav Rudenko\
-**Date:** December 10, 2026\
 **Project:** pyforum (Django + PostgreSQL)\
 **Repository:** https://github.com/Gitt-oss-oss/pyforum
 
@@ -17,7 +16,7 @@ pyforum was chosen. The comparison covered the technology stack, how hard the pr
 | --- | --- | --- |
 | pyforum | Python, Django, PostgreSQL | **Chosen**: a single repository, simple to run, and plenty of room for DevOps work |
 | travelagency | Java, Maven, Tomcat, MySQL | Fallback option; needs its own Docker build |
-| Streetcode | .NET 6, SQL Server | Rejected: SQL Server runs poorly on Apple Silicon, and the instructions target Windows |
+| Streetcode | .NET 6, SQL Server | Rejected: SQL Server has no native ARM support and would need x86 emulation on Apple Silicon, and the instructions target Windows |
 | greencity | Three Java/Node services | Rejected: too complex for a first project |
 
 The pyforum repository had no Dockerfile, docker-compose file or CI. All of these were created during the work.
@@ -63,7 +62,7 @@ The tests were first run locally in the container (`docker compose run --rm web 
 | # | Problem | Cause | Solution |
 | --- | --- | --- | --- |
 | 1 | `pip install` fails on `psycopg2` (“pg\_config not found”) | The package is built from source and needs `pg_config` | Do not build `psycopg2` from source; the Dockerfile and the CI filter out the `psycopg2==` line and keep `psycopg2-binary` |
-| 2 | `psycopg2-binary 2.9.6` does not install | No prebuilt wheel of this version for Python 3.12 on macOS | Used Python 3.11 in Docker and CI, where the wheel exists |
+| 2 | `psycopg2-binary 2.9.6` does not install | No prebuilt wheel of this version for Python 3.12 on macOS | Used Python 3.11 in Docker and CI, where the wheel exists; for the local run on the Mac a newer psycopg2-binary was installed without the version pin |
 | 3 | Python 3.14 is too new for the pinned dependencies | The library versions in `requirements.txt` do not support 3.14 | Installed Python 3.12 through Homebrew |
 | 4 | The application does not start without `.env` | The repository has no template of the variables | Created `.env` based on the `config(...)` calls in `settings.py` |
 | 5 | `FileNotFoundError: logs/django.log` | Git does not store empty folders | Created `logs`; the Dockerfile and the CI run `mkdir -p logs` |

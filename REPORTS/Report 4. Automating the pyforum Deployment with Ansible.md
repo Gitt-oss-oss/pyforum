@@ -1,7 +1,6 @@
 # Report 4. Automating the pyforum Deployment with Ansible
 
 **Author:** Viacheslav Rudenko\
-**Date:** December 21, 2026\
 **Project:** pyforum (Django + PostgreSQL)\
 **Repository:** https://github.com/Gitt-oss-oss/pyforum (folder `ansible/`)
 
@@ -31,6 +30,8 @@ Replace the manual setup of the two Oracle Linux virtual machines (see Report 3)
 Because the inventory reuses the SSH configuration of Lima, no separate keys or passwords were needed. The connection was checked with `ansible -i inventory.ini all -m ping`; both hosts answered `pong`.
 
 ## 4. What the Playbooks Do
+
+*The description of `app.yml` below is the first version of the playbook. The current version, which pulls the image from a registry and creates a systemd unit, is described in section 5.3.*
 
 **`db.yml`** (host group `db`):
 
@@ -66,7 +67,7 @@ The playbooks were first run against the VMs that had been configured manually i
 | `app.yml`, second run | not run | ok=12, changed=0 |
 | `site.yml` | ok=9, changed=0 | ok=12, changed=0 |
 
-The three changes in the first `app.yml` run were small differences from the manual setup (for example the file permissions of `.env`). A repeated run changed nothing, so the playbooks are idempotent and describe the real state of the servers.
+The three changes in the first `app.yml` run were small differences from the manual setup (the tasks that reported changes were not inspected in detail; the cause may be, for example, the file permissions of `.env`). A repeated run changed nothing, so the playbooks are idempotent and describe the real state of the servers.
 
 *(Screenshot: the `PLAY RECAP` of a repeated run with `changed=0`)*
 
@@ -115,4 +116,4 @@ A run against the VM where the unit already existed finished with `ok=15, change
 
 ## 7. Conclusions
 
-The manual setup from Report 3 is now described in code. The same four files rebuild the database server and the application server from empty machines, and a repeated run changes nothing. This makes the deployment reproducible and reviewable in Git. The next stage is to build the image in CI, publish it to a registry and deploy it automatically.
+The manual setup from Report 3 is now described in code. The same four files rebuild the database server and the application server from empty machines, and a repeated run changes nothing. This makes the deployment reproducible and reviewable in Git. Building the image in CI, publishing it to a registry and deploying it automatically were added afterwards and are described in Report 5.

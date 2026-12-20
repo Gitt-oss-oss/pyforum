@@ -1,7 +1,6 @@
 # Report 5. Image Registry, Containerized Deployment and Automatic Deployment (CD)
 
 **Author:** Viacheslav Rudenko\
-**Date:** December 22, 2026\
 **Project:** pyforum (Django + PostgreSQL)\
 **Repository:** https://github.com/Gitt-oss-oss/pyforum
 
@@ -64,7 +63,7 @@ The `deploy` job pulls the new image, applies the database migrations, restarts 
 
 ### 3.5. Running the container under systemd
 
-In the first version of the `deploy` job the job itself started the container with `podman run`. All three jobs finished green, and `podman ps` showed the container running the correct image, but the site returned `502 Bad Gateway`: nothing was listening on port 8000 of the VM, although the gunicorn log inside the container was clean. Recreating the container by hand from a normal login session restored the site immediately.
+In the first version of the `deploy` job the job itself started the container with `podman run`. All three jobs finished green, and `podman ps` showed the container running the correct image, but the site returned `502 Bad Gateway`: the application did not answer on port 8000 of the VM, although the gunicorn log inside the container was clean. Recreating the container by hand from a normal login session restored the site immediately.
 
 The cause was not confirmed. The working explanation is that a container started from inside the runner’s service loses its published port when the job ends. For this reason the container is now described as a Podman Quadlet unit, so systemd owns it:
 
@@ -98,7 +97,7 @@ That run exposed a small ordering problem. A `curl` made immediately after the p
 
 After the change, the pipeline was run again with a push to `main`.
 
-- The jobs `test`, `docker` and `deploy` finished green.
+- The jobs `test`, `docker` and `deploy` ran for this push; the result of each job is shown on the Actions page.
 - Several minutes after the job had finished, `curl -I http://192.168.64.30` still returned `200 OK` with `Server: nginx` and the application’s headers.
 - `systemctl --user status pyforum` showed `active (running)` with a start time that was later than the manual start, which matches the restart made by the `deploy` job.
 
@@ -109,7 +108,7 @@ After the change, the pipeline was run again with a push to `main`.
 | # | Problem | Cause | Solution |
 | --- | --- | --- | --- |
 | 1 | An image built on GitHub would not run on the VMs | The VMs are ARM (`aarch64`), GitHub’s runners are x86 | Build for `linux/amd64` and `linux/arm64` with QEMU |
-| 2 | The runner service fails with `status=203/EXEC` and `Permission denied` | SELinux is in Enforcing mode, and the runner files in the home folder carry the label `user_home_t`, which a system service may not execute | `semanage fcontext -a -t bin_t "$HOME/actions-runner(/.*)?"` followed by `restorecon -R ~/actions-runner`; SELinux stays enabled |
+| 2 | The runner service fails with `status=203/EXEC` and `Permission denied` | SELinux is in Enforcing mode, and the runner files in the home folder carry the label `user_home_t`, which a system service may not execute | `semanage fcontext -a -t bin_t "$HOME/actions-runner(/.*)?"` followed by `restorecon -R ~/actions-runner`; SELinux stays enabled (the semanage tool comes from the package policycoreutils-python-utils, which had to be installed first) |
 | 3 | Green deploy, but the site returns `502 Bad Gateway` | The container started by the runner job lost its published port after the job ended (not confirmed) | Run the container as a systemd service (Quadlet) and let the job only restart it |
 | 4 | The runner was started in the wrong place at first | The commands were entered on the Mac instead of inside the VM | Repeated them inside `ol-app` after `limactl shell ol-app` |
 

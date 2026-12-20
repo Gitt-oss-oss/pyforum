@@ -1,7 +1,6 @@
 # Report 2. Deploying pyforum on Ubuntu 24.04 Virtual Machines (Multipass)
 
 **Author:** Viacheslav Rudenko\
-**Date:** December 14, 2026\
 **Project:** pyforum (Django + PostgreSQL)\
 **Repository:** https://github.com/Gitt-oss-oss/pyforum
 
@@ -73,7 +72,7 @@ multipass launch 24.04 --name app --cpus 1 --memory 1G --disk 8G
 - The application works through Nginx, with the database on a separate VM.
 - The database accepts connections only from the application VM (`pg_hba.conf`).
 - Port 8000 is closed to outside connections; only port 80 is exposed.
-- The container restarts automatically with the VM (`--restart unless-stopped`).
+- The container is configured to restart automatically with the VM (a reboot was not tested) (`--restart unless-stopped`).
 
 ## 7. Limitations
 

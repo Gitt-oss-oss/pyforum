@@ -1,7 +1,6 @@
 # Report 3. Deploying pyforum on Oracle Linux 9 Virtual Machines (Lima)
 
 **Author:** Viacheslav Rudenko\
-**Date:** December 17, 2026\
 **Project:** pyforum (Django + PostgreSQL)\
 **Repository:** https://github.com/Gitt-oss-oss/pyforum
 
@@ -76,7 +75,7 @@ The VMs on `vzNAT` could be reached from the Mac but not from each other, so the
 | Container engine | Docker | Podman (same Dockerfile) |
 | PostgreSQL setup | Starts automatically after install | Needs `postgresql-setup --initdb` and an enabled module stream |
 | PostgreSQL config path | `/etc/postgresql/16/main/` | `/var/lib/pgsql/data/` |
-| Firewall | Not active by default on the VMs | `firewalld` is active and blocks ports 5432 and 80 until opened |
+| Firewall | Not configured on the VMs | `firewalld` is active and blocks ports 5432 and 80 until opened |
 | Nginx site config | `sites-available` and `sites-enabled` | `/etc/nginx/conf.d/` |
 | Security policy | No extra step | SELinux blocks Nginx from connecting to the application until `httpd_can_network_connect` is set |
 
@@ -105,7 +104,7 @@ The two extra Oracle Linux steps for Nginx were:
 
 - The setup was done by hand; the next stage is automation with Ansible.
 - The passwords are test values and must be replaced and stored as secrets.
-- The container does not start automatically after a VM reboot; a systemd unit is needed.
+- The container does not start automatically after a VM reboot; a systemd unit is needed (added later, see Report 5).
 - IP addresses are assigned by DHCP and may change.
 - Django static files are served by gunicorn; they should be served by Nginx.
 - There is no HTTPS, monitoring or centralized logging yet.
