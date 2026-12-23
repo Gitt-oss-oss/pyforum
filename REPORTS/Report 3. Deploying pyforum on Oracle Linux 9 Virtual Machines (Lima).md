@@ -46,7 +46,9 @@ The same command with `--name=ol-app` created the second VM. After the start, `c
 
 The VMs on `vzNAT` could be reached from the Mac but not from each other, so the `user-v2` network was added to both. After that a `ping` between `192.168.104.1` and `192.168.104.3` succeeded.
 
-*(Screenshots: `limactl list`, `cat /etc/oracle-release`, the successful `ping` between the VMs)*
+![limactl list with both VMs running](images/r3-limactl-list.png)
+![Oracle Linux release](images/r3-oracle-release.png)
+![ping between the VMs](images/r3-ping.png)
 
 ### 4.2. VM ol-db
 
@@ -65,7 +67,8 @@ The VMs on `vzNAT` could be reached from the Mac but not from each other, so the
 6. Allowed Nginx to connect to the application port in SELinux and opened port 80 in the firewall (see section 5).
 7. Verified from the Mac: port 80 returns the application and port 8000 is unreachable.
 
-*(Screenshots: the forum at http://192.168.64.30, the `curl -I` output for ports 80 and 8000)*
+![Forum at 192.168.64.30](images/r3-forum-browser.png)
+![curl for ports 80 and 8000](images/r3-curl.png)
 
 ## 5. Differences From Ubuntu
 
