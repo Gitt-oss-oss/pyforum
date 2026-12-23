@@ -41,7 +41,7 @@ multipass launch 24.04 --name db --cpus 1 --memory 1G --disk 8G
 multipass launch 24.04 --name app --cpus 1 --memory 1G --disk 8G
 ```
 
-*(Screenshot: the `multipass list` output with both VMs running)*
+![multipass list with both VMs running](images/r2-multipass-list.png)
 
 ### 4.2. VM db
 
@@ -59,7 +59,8 @@ multipass launch 24.04 --name app --cpus 1 --memory 1G --disk 8G
 5. Installed Nginx, removed the default site and configured a proxy to `127.0.0.1:8000`.
 6. Verified from outside: port 80 returns `200 OK` with the application’s headers, and port 8000 is unreachable.
 
-*(Screenshots: the forum at http://192.168.252.3, the `curl -I` output for ports 80 and 8000)*
+![Forum in the browser at 192.168.252.3](images/r2-forum-browser.png)
+![curl for ports 80 and 8000](images/r2-curl.png)
 
 ## 5. Problems and Solutions
 
