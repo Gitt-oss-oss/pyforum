@@ -31,7 +31,7 @@ The pyforum repository had no Dockerfile, docker-compose file or CI. All of thes
 4. Created a `.env` file with test values and started PostgreSQL in a Docker container.
 5. Applied the migrations and started `python manage.py runserver`. The forum opened at `http://127.0.0.1:8000`.
 
-*(Screenshot: the forum in the browser on localhost)*
+![Forum on localhost](images/r1-forum-localhost.png)
 
 ### 3.2. Containerization
 
@@ -42,7 +42,8 @@ Wrote a `Dockerfile` (Python 3.11-slim, gunicorn), a `.dockerignore` (so that `v
 
 Inside Compose the database host is the service name `db`, not `localhost`, so `DB_HOST` is overridden for the `web` service. Everything starts with one command: `docker compose up --build`. The forum opened again at `http://127.0.0.1:8000`, this time served by the container.
 
-*(Screenshot: the `docker compose up` log with the applied migrations and gunicorn listening)*
+![docker compose up, migrations](images/r1-compose-up-1.png)
+![docker compose up, gunicorn listening](images/r1-compose-up-2.png)
 
 ### 3.3. Continuous integration
 
@@ -55,7 +56,7 @@ Added a GitHub Actions workflow in `.github/workflows/ci.yml`. It runs on every 
 
 The tests were first run locally in the container (`docker compose run --rm web python manage.py test`): 7 tests, result `OK`. The workflow on GitHub finished with a green check.
 
-*(Screenshot: the GitHub Actions run with a green check)*
+![GitHub Actions run](images/r1-actions-green.png)
 
 ## 4. Problems and Solutions
 
