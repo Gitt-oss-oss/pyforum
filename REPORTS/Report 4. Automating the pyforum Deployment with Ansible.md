@@ -29,6 +29,8 @@ Replace the manual setup of the two Oracle Linux virtual machines (see Report 3)
 
 Because the inventory reuses the SSH configuration of Lima, no separate keys or passwords were needed. The connection was checked with `ansible -i inventory.ini all -m ping`; both hosts answered `pong`.
 
+![ansible ping of both VMs](images/r4-ansible-ping.png)
+
 ## 4. What the Playbooks Do
 
 *The description of `app.yml` below is the first version of the playbook. The current version, which pulls the image from a registry and creates a systemd unit, is described in section 5.3.*
@@ -67,9 +69,9 @@ The playbooks were first run against the VMs that had been configured manually i
 | `app.yml`, second run | not run | ok=12, changed=0 |
 | `site.yml` | ok=9, changed=0 | ok=12, changed=0 |
 
-The three changes in the first `app.yml` run were small differences from the manual setup (the tasks that reported changes were not inspected in detail; the cause may be, for example, the file permissions of `.env`). A repeated run changed nothing, so the playbooks are idempotent and describe the real state of the servers.
+The three changes in the first `app.yml` run were small differences from the manual setup (the tasks that reported changes were not inspected in detail; the cause may be, for example, the file permissions of `.env`). The numbers in this table belong to the first version of `app.yml`; the current version has more tasks (see section 5.3).
 
-*(Screenshot: the `PLAY RECAP` of a repeated run with `changed=0`)*
+
 
 ### 5.2. Rebuilding from scratch
 
@@ -94,7 +96,7 @@ ansible-playbook -i inventory.ini site.yml
 
 After the run, `curl -I http://192.168.64.30` returned `200 OK` with the application’s headers and `Server: nginx`, while a request to port 8000 could not connect. The result is the same as in the manual setup, with no manual steps.
 
-*(Screenshots: the `PLAY RECAP` of the run from scratch, the forum in the browser, the `curl -I` output)*
+
 
 ### 5.3. Changes after Report 5
 
@@ -105,6 +107,12 @@ Once the application image was published to a registry (see Report 5), the `app.
 - A `flush_handlers` step runs the pending restart before the final check, because a check made before the restart tested the old service.
 
 A run against the VM where the unit already existed finished with `ok=15, changed=0`. After the unit file was deleted and the service stopped, the playbook recreated them (`ok=16, changed=3`) and the site answered `200 OK` right away. These changes replace the git clone and image build steps listed in section 4, and they remove two of the limitations below (building the image on the server, and the container not being managed by systemd).
+
+The automatic start was confirmed when the VMs were stopped and started again: the forum answered without any manual step.
+
+![PLAY RECAP of a repeated run](images/r4-play-recap.png)
+
+![curl for ports 80 and 8000](images/r4-curl.png)
 
 ## 6. Limitations and Next Steps
 
