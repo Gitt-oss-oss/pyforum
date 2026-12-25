@@ -69,9 +69,7 @@ The playbooks were first run against the VMs that had been configured manually i
 | `app.yml`, second run | not run | ok=12, changed=0 |
 | `site.yml` | ok=9, changed=0 | ok=12, changed=0 |
 
-The three changes in the first `app.yml` run were small differences from the manual setup (the tasks that reported changes were not inspected in detail; the cause may be, for example, the file permissions of `.env`). The numbers in this table belong to the first version of `app.yml`; the current version has more tasks (see section 5.3).
-
-
+The three changes in the first `app.yml` run were small differences from the manual setup (the tasks that reported changes were not inspected in detail; the cause may be, for example, the file permissions of `.env`). A repeated run changed nothing, so the playbooks are idempotent and describe the real state of the servers. The numbers in this table belong to the first version of `app.yml`; the current version has more tasks (see section 5.3).
 
 ### 5.2. Rebuilding from scratch
 

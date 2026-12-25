@@ -43,6 +43,7 @@ Wrote a `Dockerfile` (Python 3.11-slim, gunicorn), a `.dockerignore` (so that `v
 Inside Compose the database host is the service name `db`, not `localhost`, so `DB_HOST` is overridden for the `web` service. Everything starts with one command: `docker compose up --build`. The forum opened again at `http://127.0.0.1:8000`, this time served by the container.
 
 ![docker compose up, migrations](images/r1-compose-up-1.png)
+
 ![docker compose up, gunicorn listening](images/r1-compose-up-2.png)
 
 ### 3.3. Continuous integration
@@ -64,7 +65,7 @@ The tests were first run locally in the container (`docker compose run --rm web 
 | --- | --- | --- | --- |
 | 1 | `pip install` fails on `psycopg2` (“pg\_config not found”) | The package is built from source and needs `pg_config` | Do not build `psycopg2` from source; the Dockerfile and the CI filter out the `psycopg2==` line and keep `psycopg2-binary` |
 | 2 | `psycopg2-binary 2.9.6` does not install | No prebuilt wheel of this version for Python 3.12 on macOS | Used Python 3.11 in Docker and CI, where the wheel exists; for the local run on the Mac a newer psycopg2-binary was installed without the version pin |
-| 3 | Python 3.14 is too new for the pinned dependencies | The library versions in `requirements.txt` do not support 3.14 | Installed Python 3.12 through Homebrew |
+| 3 | Python 3.14 was considered too new for the pinned dependencies | The versions in `requirements.txt` (for example Django 4.2.3 and Pillow 10.0.0) are much older than Python 3.14, so compatibility was not expected | Installed Python 3.12 through Homebrew instead of testing 3.14 |
 | 4 | The application does not start without `.env` | The repository has no template of the variables | Created `.env` based on the `config(...)` calls in `settings.py` |
 | 5 | `FileNotFoundError: logs/django.log` | Git does not store empty folders | Created `logs`; the Dockerfile and the CI run `mkdir -p logs` |
 | 6 | `relation authentication_customuser does not exist` | `.gitignore` ignored every `migrations` folder, so a clean clone has none | Ran `makemigrations`, removed the rule from `.gitignore` and committed the migrations |
@@ -79,7 +80,7 @@ The tests were first run locally in the container (`docker compose run --rm web 
 
 ## 6. Limitations and Next Steps
 
-- The CI does not yet build and publish the Docker image to a registry; this is the next step.
+- The CI did not yet build and publish the Docker image to a registry at this stage; this was done later (see Report 5).
 - The passwords in `.env` are test values.
 - Django static files are served by gunicorn and should be served by a web server.
 - The README of the repository is mostly a template and does not describe the real setup.

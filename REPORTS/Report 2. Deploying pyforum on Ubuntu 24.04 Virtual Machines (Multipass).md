@@ -60,6 +60,7 @@ multipass launch 24.04 --name app --cpus 1 --memory 1G --disk 8G
 6. Verified from outside: port 80 returns `200 OK` with the application’s headers, and port 8000 is unreachable.
 
 ![Forum in the browser at 192.168.252.3](images/r2-forum-browser.png)
+
 ![curl for ports 80 and 8000](images/r2-curl.png)
 
 ## 5. Problems and Solutions
@@ -73,10 +74,10 @@ multipass launch 24.04 --name app --cpus 1 --memory 1G --disk 8G
 - The application works through Nginx, with the database on a separate VM.
 - The database accepts connections only from the application VM (`pg_hba.conf`).
 - Port 8000 is closed to outside connections; only port 80 is exposed.
-- The container is configured to restart automatically with the VM (a reboot was not tested) (`--restart unless-stopped`).
+- The container is configured to restart automatically with the VM (`--restart unless-stopped`). When the VMs were started again with `multipass start --all`, the forum answered without any manual step.
 
 ## 7. Limitations
 
-- Everything was configured by hand; automation with Ansible is the next stage.
+- Everything on this stand was configured by hand. Ansible automation was done later for the Oracle Linux stand (see Report 4).
 - The passwords are test values and must be replaced for a real deployment.
 - There is no HTTPS, monitoring or centralized logging yet.

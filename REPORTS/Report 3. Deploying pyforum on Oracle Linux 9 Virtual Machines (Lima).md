@@ -47,7 +47,9 @@ The same command with `--name=ol-app` created the second VM. After the start, `c
 The VMs on `vzNAT` could be reached from the Mac but not from each other, so the `user-v2` network was added to both. After that a `ping` between `192.168.104.1` and `192.168.104.3` succeeded.
 
 ![limactl list with both VMs running](images/r3-limactl-list.png)
+
 ![Oracle Linux release](images/r3-oracle-release.png)
+
 ![ping between the VMs](images/r3-ping.png)
 
 ### 4.2. VM ol-db
@@ -68,6 +70,7 @@ The VMs on `vzNAT` could be reached from the Mac but not from each other, so the
 7. Verified from the Mac: port 80 returns the application and port 8000 is unreachable.
 
 ![Forum at 192.168.64.30](images/r3-forum-browser.png)
+
 ![curl for ports 80 and 8000](images/r3-curl.png)
 
 ## 5. Differences From Ubuntu
@@ -105,7 +108,7 @@ The two extra Oracle Linux steps for Nginx were:
 
 ## 8. Limitations and Next Steps
 
-- The setup was done by hand; the next stage is automation with Ansible.
+- The setup on this stand was done by hand. Ansible automation was done afterwards (see Report 4).
 - The passwords are test values and must be replaced and stored as secrets.
 - The container does not start automatically after a VM reboot; a systemd unit is needed (added later, see Report 5).
 - IP addresses are assigned by DHCP and may change.
