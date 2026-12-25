@@ -38,7 +38,9 @@ Pulling the image on the VM confirmed that the registry works:
 podman pull ghcr.io/gitt-oss-oss/pyforum:latest
 ```
 
-*(Screenshots: the green `docker` job in GitHub Actions, the package page in GitHub, the `podman pull` output)*
+![Package pyforum in ghcr.io](images/r5-package-ghcr.png)
+
+![podman pull of the image from the registry](images/r5-podman-pull.png)
 
 ### 3.2. Deploying the container from the registry
 
@@ -55,7 +57,9 @@ The virtual machines are reachable only from the Mac, so GitHub’s own runners 
 
 The jobs are directed to this runner with `runs-on: [self-hosted, ol-app]`.
 
-*(Screenshots: the runner with the status Idle in Settings, Actions, Runners; the `svc.sh status` output)*
+![Self-hosted runner ol-app registered for the repository](images/r5-runner-idle.png)
+
+![Runner service connected to GitHub and running the deploy job](images/r5-runner-service.png)
 
 ### 3.4. Deploy job
 
@@ -91,7 +95,7 @@ Two runs were used to check it. The first ran against the VM where the unit alre
 
 That run exposed a small ordering problem. A `curl` made immediately after the playbook returned `502 Bad Gateway`, and the site answered `200 OK` a few seconds later. The restart of the service is an Ansible handler, and handlers run at the end of the play, after the playbook’s own check that the site answers, so the check tested the old service. A `flush_handlers` step was added before the check. A repeated run from a deleted unit (`ok=16, changed=3`) returned `200 OK` immediately.
 
-*(Screenshot: the `PLAY RECAP` of the run that recreated the unit)*
+![PLAY RECAP of a run against the VM where the unit already existed (ok=15, changed=0)](images/r4-play-recap.png)
 
 ## 4. Verification
 
@@ -101,7 +105,11 @@ After the change, the pipeline was run again with a push to `main`.
 - Several minutes after the job had finished, `curl -I http://192.168.64.30` still returned `200 OK` with `Server: nginx` and the application’s headers.
 - `systemctl --user status pyforum` showed `active (running)` with a start time that was later than the manual start, which matches the restart made by the `deploy` job.
 
-*(Screenshots: the three green jobs, the `curl -I` output, the service status)*
+![Jobs test, docker and deploy](images/r5-actions-jobs.png)
+
+![Application service under systemd](images/r5-app-service.png)
+
+![curl for ports 80 and 8000](images/r5-curl.png)
 
 ## 5. Problems and Solutions
 
@@ -126,6 +134,8 @@ After the change, the pipeline was run again with a push to `main`.
 - The deploy always uses the `latest` tag. Using the commit-hash tag would make rollbacks easier.
 - The database migrations run before the restart, so a migration that is incompatible with the old code could cause a short outage.
 - The passwords in `.env` are test values.
+- The runner service stopped by itself after a connection loss and had to be started again with `systemctl start`; during that time the `deploy` jobs waited in the queue and ran as soon as the runner returned.
+- The `deploy` job runs on every push to `main`, including pushes that change only the reports; a path filter in the workflow would avoid this.
 
 ## 8. Conclusions
 
