@@ -29,7 +29,7 @@ The second application server was created with the same parameters as the first 
 limactl start --name=ol-app2 --tty=false --network=vzNAT --network=lima:user-v2 --cpus=1 --memory=1 --disk=20 template:oraclelinux-9
 ```
 
-The new VM received these addresses, and the same was done for the load balancer `ol-lb`:
+The load balancer `ol-lb` was created with the same command and the name `ol-lb`. The four VMs received these addresses:
 
 | VM | Role | Address between VMs | Address from the Mac |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ The new VM received these addresses, and the same was done for the load balancer
 | ol-app2 | second application server | 192.168.104.4 | 192.168.64.31 |
 | ol-lb | load balancer | 192.168.104.5 | 192.168.64.32 |
 
-*![limactl list with all four VMs running](images/r6-limactl-list.png)
+![limactl list with all four VMs running](images/r6-limactl-list.png)
 
 ### 3.2. Letting the database accept the second server
 
