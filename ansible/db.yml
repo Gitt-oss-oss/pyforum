@@ -7,7 +7,9 @@
     db_name: forum
     db_user: forum_user
     db_password: forum_pass
-    app_address: 192.168.104.3
+    app_addresses:
+      - 192.168.104.3
+      - 192.168.104.4
 
   tasks:
     - name: Install PostgreSQL server from the module stream
@@ -27,10 +29,11 @@
         line: "listen_addresses = '*'"
       notify: Restart PostgreSQL
 
-    - name: Allow only the app server to reach the database
+    - name: Allow only the app servers to reach the database
       ansible.builtin.lineinfile:
         path: /var/lib/pgsql/data/pg_hba.conf
-        line: "host {{ db_name }} {{ db_user }} {{ app_address }}/32 scram-sha-256"
+        line: "host {{ db_name }} {{ db_user }} {{ item }}/32 scram-sha-256"
+      loop: "{{ app_addresses }}"
       notify: Restart PostgreSQL
 
     - name: Start and enable PostgreSQL
@@ -53,12 +56,13 @@
       register: create_db
       changed_when: "'CREATE DATABASE' in create_db.stdout"
 
-    - name: Open port 5432 only for the app server
+    - name: Open port 5432 only for the app servers
       ansible.posix.firewalld:
-        rich_rule: 'rule family="ipv4" source address="{{ app_address }}" port port="5432" protocol="tcp" accept'
+        rich_rule: 'rule family="ipv4" source address="{{ item }}" port port="5432" protocol="tcp" accept'
         permanent: true
         immediate: true
         state: enabled
+      loop: "{{ app_addresses }}"
 
   handlers:
     - name: Restart PostgreSQL

@@ -1,0 +1,77 @@
+---
+- name: Configure the load balancer
+  hosts: lb
+  become: true
+  vars:
+    backends:
+      - 192.168.104.3
+      - 192.168.104.4
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+
+    - name: Allow Nginx to connect to the application servers
+      ansible.posix.seboolean:
+        name: httpd_can_network_connect
+        state: true
+        persistent: true
+
+    - name: Configure the load balancer
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/lb.conf
+        content: |
+          upstream pyforum {
+          {% for b in backends %}
+              server {{ b }}:80;
+          {% endfor %}
+          }
+
+          server {
+              listen 80 default_server;
+              listen [::]:80 default_server;
+              server_name lb;
+
+              location / {
+                  proxy_pass http://pyforum;
+                  proxy_connect_timeout 2s;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+              }
+          }
+      notify: Reload Nginx
+
+    - name: Start and enable Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Open the HTTP port in the firewall
+      ansible.posix.firewalld:
+        service: http
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Apply pending reloads before the check
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check that the site answers through the load balancer
+      ansible.builtin.uri:
+        url: http://127.0.0.1
+        status_code: 200
+      register: check
+      retries: 10
+      delay: 3
+      until: check.status == 200
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
