@@ -1,0 +1,156 @@
+---
+- name: Configure the monitoring server
+  hosts: mon
+  become: true
+  vars:
+    grafana_password: grafana_pass
+    targets:
+      ol-db: 192.168.104.1
+      ol-app: 192.168.104.3
+      ol-app2: 192.168.104.4
+      ol-lb: 192.168.104.5
+      ol-mon: 192.168.104.6
+
+  tasks:
+    - name: Install Podman
+      ansible.builtin.dnf:
+        name: podman
+        state: present
+
+    - name: Create configuration directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /etc/prometheus
+        - /etc/grafana/provisioning/datasources
+
+    - name: Configure Prometheus
+      ansible.builtin.copy:
+        dest: /etc/prometheus/prometheus.yml
+        content: |
+          global:
+            scrape_interval: 15s
+          scrape_configs:
+            - job_name: nodes
+              static_configs:
+          {% for name, ip in targets.items() %}
+                - targets: ["{{ ip }}:9100"]
+                  labels:
+                    host: {{ name }}
+          {% endfor %}
+      notify: Restart Prometheus
+
+    - name: Connect Grafana to Prometheus
+      ansible.builtin.copy:
+        dest: /etc/grafana/provisioning/datasources/prometheus.yml
+        content: |
+          apiVersion: 1
+          datasources:
+            - name: Prometheus
+              type: prometheus
+              access: proxy
+              url: http://127.0.0.1:9090
+              isDefault: true
+      notify: Restart Grafana
+
+    - name: Describe the Prometheus container
+      ansible.builtin.copy:
+        dest: /etc/containers/systemd/prometheus.container
+        content: |
+          [Unit]
+          Description=Prometheus
+          After=network-online.target
+          Wants=network-online.target
+
+          [Container]
+          ContainerName=prometheus
+          Image=docker.io/prom/prometheus:v3.16.0
+          Network=host
+          Volume=/etc/prometheus:/etc/prometheus:ro,Z
+          Volume=prometheus-data:/prometheus
+
+          [Service]
+          Restart=always
+          TimeoutStartSec=300
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart Prometheus
+
+    - name: Describe the Grafana container
+      ansible.builtin.copy:
+        dest: /etc/containers/systemd/grafana.container
+        content: |
+          [Unit]
+          Description=Grafana
+          After=network-online.target
+          Wants=network-online.target
+
+          [Container]
+          ContainerName=grafana
+          Image=docker.io/grafana/grafana:latest
+          Network=host
+          Environment=GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}
+          Volume=/etc/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+          Volume=grafana-data:/var/lib/grafana
+
+          [Service]
+          Restart=always
+          TimeoutStartSec=300
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart Grafana
+
+    - name: Reload systemd and start both services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        daemon_reload: true
+        state: started
+      loop:
+        - prometheus
+        - grafana
+
+    - name: Open the web ports for the Mac network
+      ansible.posix.firewalld:
+        rich_rule: 'rule family="ipv4" source address="192.168.64.0/24" port port="{{ item }}" protocol="tcp" accept'
+        permanent: true
+        immediate: true
+        state: enabled
+      loop:
+        - 3000
+        - 9090
+
+    - name: Apply pending restarts before the checks
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check that Prometheus is ready
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/ready
+        status_code: 200
+      register: prom
+      retries: 20
+      delay: 5
+      until: prom.status == 200
+
+    - name: Check that Grafana is healthy
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/health
+        status_code: 200
+      register: graf
+      retries: 20
+      delay: 5
+      until: graf.status == 200
+
+  handlers:
+    - name: Restart Prometheus
+      ansible.builtin.systemd:
+        name: prometheus
+        state: restarted
+
+    - name: Restart Grafana
+      ansible.builtin.systemd:
+        name: grafana
+        state: restarted

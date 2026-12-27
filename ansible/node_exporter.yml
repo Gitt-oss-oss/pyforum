@@ -1,0 +1,67 @@
+---
+- name: Install node_exporter on all servers
+  hosts: all
+  become: true
+  vars:
+    ne_version: "1.13.1"
+    monitor_address: 192.168.104.6
+
+  tasks:
+    - name: Create the node_exporter user
+      ansible.builtin.user:
+        name: node_exporter
+        system: true
+        shell: /sbin/nologin
+        create_home: false
+
+    - name: Download and unpack node_exporter
+      ansible.builtin.unarchive:
+        src: "https://github.com/prometheus/node_exporter/releases/download/v{{ ne_version }}/node_exporter-{{ ne_version }}.linux-arm64.tar.gz"
+        dest: /tmp
+        remote_src: true
+        creates: "/tmp/node_exporter-{{ ne_version }}.linux-arm64/node_exporter"
+
+    - name: Install the binary
+      ansible.builtin.copy:
+        src: "/tmp/node_exporter-{{ ne_version }}.linux-arm64/node_exporter"
+        dest: /usr/local/bin/node_exporter
+        remote_src: true
+        mode: "0755"
+      notify: Restart node_exporter
+
+    - name: Describe the service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/node_exporter.service
+        content: |
+          [Unit]
+          Description=Prometheus node exporter
+          After=network-online.target
+
+          [Service]
+          User=node_exporter
+          ExecStart=/usr/local/bin/node_exporter
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart node_exporter
+
+    - name: Start and enable node_exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        daemon_reload: true
+        state: started
+        enabled: true
+
+    - name: Open port 9100 only for the monitoring server
+      ansible.posix.firewalld:
+        rich_rule: 'rule family="ipv4" source address="{{ monitor_address }}" port port="9100" protocol="tcp" accept'
+        permanent: true
+        immediate: true
+        state: enabled
+
+  handlers:
+    - name: Restart node_exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        state: restarted
